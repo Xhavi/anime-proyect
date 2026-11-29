@@ -32,7 +32,7 @@ dotnet run
 Terminal 2:
 ```bash
 cd frontend
-npm install
+npm ci
 npm start
 ```
 Abrir http://localhost:4200. La API local corre en http://localhost:5050.

@@ -3,10 +3,10 @@
 This repository is an early demonstration of **Nébula Anime**, an original anime discovery portal.
 
 ## Current state
-- The working demo is a single static `index.html`, with inline CSS and JS.
-- Data is entirely fictitious. Player pages are placeholders; no video streaming is configured.
-- Advertising slots are placeholders and no ad network is connected.
-- GitHub Pages deployment workflow is in `.github/workflows/deploy.yml`.
+- `frontend/` hosts the Angular 22 catalog, search, local favorites and episode player. Start it with `npm start` from `frontend/` on port 4200.
+- `backend/Nebula.Api/` hosts the ASP.NET Core 10 API and SQLite catalog. Start it with `dotnet run` from that folder on port 5050.
+- The development database starts with fictitious titles. Video sources require an HTTPS host allowlist and distribution authorization. Advertising slots are disabled by default.
+- The GitHub Pages workflow in `.github/workflows/deploy.yml` deploys the static prototype in `index.html`.
 
 ## Product principles
 - Aim for polished, mobile-first UI, fast load times, accessible interactions and original identity.
@@ -18,8 +18,8 @@ This repository is an early demonstration of **Nébula Anime**, an original anim
 
 ## Roadmap
 1. Improve demo usability, responsive navigation, favorites, search and error handling.
-2. Refactor into an Angular application with SSR/prerendering for SEO.
-3. Add ASP.NET Core API and PostgreSQL for authorized metadata and administration.
+2. Add Angular SSR or prerendering for SEO.
+3. Add database migrations and production-ready authentication for administration.
 4. Build proper privacy, consent and content rights workflows.
 5. Integrate licensed content sources; add paid hosting only after owner approval.
 6. Set up deployment with automated checks and operational monitoring.

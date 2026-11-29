@@ -5,7 +5,7 @@ This repository is an early demonstration of **Nébula Anime**, an original anim
 ## Current state
 - `frontend/` hosts the Angular 22 catalog, search, local favorites and episode player. Start it with `npm start` from `frontend/` on port 4200.
 - `backend/Nebula.Api/` hosts the ASP.NET Core 10 API and SQLite catalog. Start it with `dotnet run` from that folder on port 5050.
-- The development database starts with fictitious titles. Video sources require an HTTPS host allowlist and distribution authorization. Advertising slots are disabled by default.
+- The development catalog includes fictitious titles and two Morevna episodes under CC BY-SA 4.0 with on-page attribution. Video sources require an HTTPS host allowlist and distribution authorization. Advertising slots are disabled by default.
 - The GitHub Pages workflow in `.github/workflows/deploy.yml` deploys the static prototype in `index.html`.
 
 ## Product principles

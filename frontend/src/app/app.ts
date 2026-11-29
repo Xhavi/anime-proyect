@@ -1,10 +1,10 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink, RouterOutlet, Routes } from '@angular/router';
 import { CatalogService } from './catalog.service';
-import { Anime, Episode, PagedResult, VideoSource } from './models';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { Anime, Episode, PagedResult } from './models';
+import { WatchComponent } from './watch.component';
 @Component({selector:'app-root',standalone:true,imports:[RouterOutlet,RouterLink],template:`
 <header class="topbar"><nav class="shell nav"><a class="logo" routerLink="/">NÉBULA<span>✦</span></a><div class="nav-links"><a routerLink="/">Inicio</a><a routerLink="/catalogo">Catálogo</a><a routerLink="/favoritos">♡ Favoritos</a><a routerLink="/admin">Administración</a></div></nav></header>
 <main><router-outlet/></main>
@@ -12,9 +12,9 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 `})
 export class AppComponent {}
 @Component({selector:'app-catalog',standalone:true,imports:[CommonModule,FormsModule,RouterLink],template:`
-<section class="hero"><div class="shell hero-content"><span class="eyebrow">✦ Descubre nuevas historias</span><h1>Tu próximo universo<br>empieza aquí.</h1><p>Explora series y episodios. Contenido de prueba hasta agregar títulos autorizados.</p><a class="btn" routerLink="/catalogo">Explorar catálogo →</a></div></section>
+<section class="hero"><div class="shell hero-content"><span class="eyebrow">✦ Descubre nuevas historias</span><h1>Tu próximo universo<br>empieza aquí.</h1><p>Explora series, episodios y producciones de licencia abierta.</p><a class="btn" routerLink="/catalogo">Explorar catálogo →</a></div></section>
 <section class="shell content"><div class="header"><div><h2>Explorar catálogo</h2><p>Encuentra historias por título o género.</p></div></div>
-<div class="controls"><input aria-label="Buscar anime" [(ngModel)]="query" (ngModelChange)="load()" placeholder="Buscar series..."><select aria-label="Filtrar género" [(ngModel)]="genre" (ngModelChange)="load()"><option value="">Todos los géneros</option><option>Acción</option><option>Fantasía</option><option>Romance</option><option>Misterio</option></select></div>
+<div class="controls"><input aria-label="Buscar anime" [(ngModel)]="query" (ngModelChange)="load()" placeholder="Buscar series..."><select aria-label="Filtrar género" [(ngModel)]="genre" (ngModelChange)="load()"><option value="">Todos los géneros</option><option>Acción</option><option>Ciencia ficción</option><option>Fantasía</option><option>Romance</option><option>Misterio</option></select></div>
 @if(loading()){<p role="status">Cargando catálogo…</p>}
 @if(error()){<p class="error" role="alert">{{error()}}</p>}
 <div class="cards">@for(anime of result().items;track anime.id){<a class="anime-card" [routerLink]="['/anime',anime.slug]"><div class="poster">{{anime.genre==='Fantasía'?'🌌':anime.genre==='Acción'?'⚔️':'✦'}}</div><div class="card-info"><strong>{{anime.title}}</strong><span>{{anime.genre}} · {{anime.year}} · {{anime.episodeCount}} episodios</span></div></a>} @empty { @if(!loading()){<p>No hay series para estos filtros.</p>} }</div>
@@ -38,49 +38,6 @@ export class DetailComponent implements OnInit {
   api=inject(CatalogService);private route=inject(ActivatedRoute);anime=signal<Anime|null>(null);episodes=signal<Episode[]>([]);error=signal('');
   ngOnInit(){const slug=this.route.snapshot.paramMap.get('slug')||'';this.api.anime(slug).subscribe({next:a=>this.anime.set(a),error:()=>this.error.set('No se encontró la serie.')});this.api.episodes(slug).subscribe({next:v=>this.episodes.set(v),error:()=>this.episodes.set([])});}
   favorite(id:number){this.api.toggleFavorite(id);}
-}
-@Component({selector:'app-watch',standalone:true,imports:[CommonModule,RouterLink],template:`
-<section class="shell content">
-<a [routerLink]="['/anime',slug]">← Volver a la serie</a><h1>Episodio {{number}}</h1>
-@if(sources().length){<div class="source-picker" aria-label="Servidores disponibles">
-  @for(source of sources();track source.id){
-    <button type="button" class="source-choice" [attr.aria-pressed]="selected()?.id===source.id"
-      (click)="selectSource(source)">{{source.provider}} · {{source.quality}}</button>
-  }
-</div>}
-@if(selected()?.kind==='embed' && safeEmbed()){
-  <iframe class="video" [src]="safeEmbed()" title="Reproductor externo autorizado" allow="fullscreen; picture-in-picture"
-   allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"
-   sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
-} @else if(selected()?.kind==='direct' && selected()?.url;as url) {
-  <video class="video" controls playsinline [src]="url">Tu navegador no admite video HTML5.</video>
-} @else {
-  <div class="player-placeholder"><h2>Video no disponible</h2>
-    <p>No hay fuentes autorizadas disponibles para este episodio.</p></div>
-}
-<p class="notice">Los servidores externos pueden tener sus propias condiciones y restricciones.</p>
-<div class="ad-slot">ESPACIO PUBLICITARIO · Desactivado</div>
-</section>`})
-export class WatchComponent implements OnInit {
-  private route=inject(ActivatedRoute);private api=inject(CatalogService);
-  private sanitizer=inject(DomSanitizer);
-  slug='';number=1;sources=signal<VideoSource[]>([]);selected=signal<VideoSource|null>(null);
-  safeEmbed=signal<SafeResourceUrl|null>(null);
-  ngOnInit(){
-    this.slug=this.route.snapshot.paramMap.get('slug')||'';
-    this.number=Number(this.route.snapshot.paramMap.get('number')||1);
-    this.api.sources(this.slug,this.number).subscribe({
-      next:items=>{this.sources.set(items);if(items.length)this.selectSource(items[0]);},
-      error:()=>this.sources.set([])
-    });
-  }
-  selectSource(source:VideoSource){
-    this.selected.set(source);this.safeEmbed.set(null);
-    if(source.kind==='embed'){
-      // The backend only exposes sources from configured, explicitly trusted hosts.
-      this.safeEmbed.set(this.sanitizer.bypassSecurityTrustResourceUrl(source.url));
-    }
-  }
 }
 @Component({selector:'app-favorites',standalone:true,imports:[RouterLink],template:`
 <section class="shell content"><h1>Mis favoritos</h1><p>La lista se guarda en este navegador.</p><div class="cards">@for(a of anime();track a.id){<a class="anime-card" [routerLink]="['/anime',a.slug]"><div class="poster">♥</div><div class="card-info">{{a.title}}</div></a>} @empty {<p>No tienes favoritos. <a routerLink="/catalogo">Explorar catálogo</a></p>}</div></section>

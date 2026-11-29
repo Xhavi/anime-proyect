@@ -4,10 +4,10 @@
 - `index.html` en raíz: demostración estática anterior. Se mantiene para GitHub Pages hasta aprobar migración.
 - `frontend/`: aplicación Angular 22 standalone con enrutamiento, catálogo HTTP, favoritos locales, reproductor HTML5 de videos autorizados.
 - `backend/Nebula.Api/`: ASP.NET Core 10 + EF Core/SQLite, API pública y administración mediante clave de entorno de servidor.
-- Metadatos y capítulos de demostración inventados. No hay videos comerciales ni anuncios de terceros.
+- El catálogo de desarrollo combina títulos ficticios con episodios de Morevna bajo licencia abierta. La publicidad está desactivada.
 
 ## API pública
-`GET /api/health` · `GET /api/anime?q=&genre=&page=&pageSize=` · `GET /api/anime/{slug}` · `GET /api/anime/{slug}/episodes` · `GET /api/ads`
+`GET /api/health` · `GET /api/anime?q=&genre=&page=&pageSize=` · `GET /api/anime/{slug}` · `GET /api/anime/{slug}/episodes` · `GET /api/anime/{slug}/episodes/{number}/sources` · `GET /api/ads`
 
 ## API de administración
 Todas requieren encabezado `X-Admin-Key`, comparado por hash en tiempo constante, y `NEBULA_ADMIN_KEY` de al menos 32 caracteres en el servidor:
@@ -16,6 +16,7 @@ Todas requieren encabezado `X-Admin-Key`, comparado por hash en tiempo constante
 - `POST /api/admin/anime`, `PUT /api/admin/anime/{id}`, `DELETE /api/admin/anime/{id}`
 - `POST /api/admin/anime/{id}/episodes`
 - `PUT /api/admin/episodes/{id}`, `DELETE /api/admin/episodes/{id}`
+- `POST /api/admin/episodes/{id}/sources`, `DELETE /api/admin/sources/{id}`
 - `PUT /api/admin/ads/{code}`
 
 No hay pantalla de login en Angular: introducir una clave secreta en una SPA pública sería inseguro. Este es un API administrativo para clientes confiables; antes de producción implementar autenticación con roles, HTTPS y controles antiabuso.

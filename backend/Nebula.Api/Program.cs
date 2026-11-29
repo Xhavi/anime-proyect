@@ -10,6 +10,11 @@ var origins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
 builder.Services.AddCors(options => options.AddPolicy("web", policy => policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddProblemDetails();
 builder.WebHost.UseUrls(builder.Configuration["ListenUrl"] ?? "http://localhost:5050");
+var enableVideoDemo = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("VideoDemo:Enabled");
+var configuredVideoHosts = builder.Configuration["NEBULA_VIDEO_HOSTS"];
+var videoHosts = configuredVideoHosts is null
+    ? (enableVideoDemo ? builder.Configuration.GetSection("VideoDemo:Hosts").Get<string[]>() ?? [] : [])
+    : configuredVideoHosts.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
 var app = builder.Build();
 app.UseExceptionHandler();
@@ -24,14 +29,10 @@ bool ValidAdmin(HttpContext ctx) {
     byte[] expectedBytes = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
     return CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes);
 }
-bool ValidVideo(string? value) {
-    if (string.IsNullOrWhiteSpace(value)) return true;
-    var hosts = (Environment.GetEnvironmentVariable("NEBULA_VIDEO_HOSTS") ?? "")
-        .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-    return Uri.TryCreate(value, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps
-        && hosts.Any(h => uri.Host.Equals(h, StringComparison.OrdinalIgnoreCase));
-}
+bool AllowedVideo(string? value) => TryHttpsUrl(value, out var uri)
+    && uri is not null && videoHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase);
+bool ValidVideo(string? value) => string.IsNullOrWhiteSpace(value) || AllowedVideo(value);
+
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.MapGet("/api/anime", async (CatalogDb db, string? q, string? genre, int? page, int? pageSize) => {
@@ -57,7 +58,7 @@ app.MapGet("/api/anime/{slug}/episodes", async (CatalogDb db, string slug) => {
     if (!found) return Results.NotFound();
     var episodes = await db.Episodes.AsNoTracking().Where(e => e.Anime.Slug == slug && e.IsPublished)
         .OrderBy(e => e.Number).Select(e => new { e.Id, e.Number, e.Title, e.VideoUrl, e.IsPublished }).ToListAsync();
-    return Results.Ok(episodes);
+    return Results.Ok(episodes.Select(e => new { e.Id, e.Number, e.Title, VideoUrl = AllowedVideo(e.VideoUrl) ? e.VideoUrl : null, e.IsPublished }));
 });
 app.MapGet("/api/anime/{slug}/episodes/{number:int}/sources", async (CatalogDb db, string slug, int number) => {
     var episode = await db.Episodes.AsNoTracking().FirstOrDefaultAsync(e => e.Anime.Slug == slug && e.Number == number && e.IsPublished);
@@ -65,9 +66,10 @@ app.MapGet("/api/anime/{slug}/episodes/{number:int}/sources", async (CatalogDb d
     var sources = await db.VideoSources.AsNoTracking()
         .Where(s => s.EpisodeId == episode.Id && s.Enabled && s.DistributionAuthorized)
         .OrderBy(s => s.Id)
-        .Select(s => new { s.Id, s.Provider, s.Kind, s.Url, s.Quality })
+        .Select(s => new { s.Id, s.Provider, s.Kind, s.Url, s.Quality, Credit = s.Credit == null ? null :
+            new { s.Credit.Language, s.Credit.Attribution, s.Credit.License, s.Credit.LicenseUrl, s.Credit.WorkUrl } })
         .ToListAsync();
-    return Results.Ok(sources);
+    return Results.Ok(sources.Where(s => (s.Kind is "embed" or "direct") && AllowedVideo(s.Url)));
 });
 app.MapGet("/api/ads", async (CatalogDb db) => Results.Ok(await db.Ads.AsNoTracking()
     .Select(a => new { a.Id, a.Code, a.Enabled, a.Label, a.Network }).ToListAsync()));
@@ -119,7 +121,11 @@ admin.MapPost("/episodes/{id:int}/sources", async (CatalogDb db, int id, VideoSo
     var source = new VideoSource {
         EpisodeId = id, Provider = input.Provider.Trim(), Kind = input.Kind,
         Url = input.Url, Quality = input.Quality.Trim(),
-        DistributionAuthorized = true, Enabled = true
+        DistributionAuthorized = true, Enabled = true,
+        Credit = input.Credit is not { } credit ? null : new VideoSourceCredit {
+            Language = credit.Language?.Trim(), Attribution = credit.Attribution.Trim(), License = credit.License.Trim(),
+            LicenseUrl = credit.LicenseUrl, WorkUrl = credit.WorkUrl
+        }
     };
     db.VideoSources.Add(source);
     await db.SaveChangesAsync();
@@ -141,16 +147,18 @@ admin.MapPut("/ads/{code}", async (CatalogDb db, string code, AdInput input) => 
     await db.SaveChangesAsync();return Results.NoContent();
 });
 
-bool ValidSource(VideoSourceInput source) {
-    if (!source.DistributionAuthorized || source.Provider is null || source.Quality is null ||
-        source.Provider.Length is < 2 or > 50 || source.Quality.Length is < 1 or > 20 ||
-        source.Kind is not ("embed" or "direct")) return false;
-    if (!Uri.TryCreate(source.Url, UriKind.Absolute, out var uri) ||
-        uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length > 0) return false;
-    var allowed = (Environment.GetEnvironmentVariable("NEBULA_VIDEO_HOSTS") ?? "")
-        .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-    return allowed.Any(host => uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase));
-}
+bool ValidSource(VideoSourceInput source) => source.DistributionAuthorized
+    && (source.Provider?.Trim().Length is >= 2 and <= 50) && (source.Quality?.Trim().Length is >= 1 and <= 20)
+    && (source.Kind is "embed" or "direct") && AllowedVideo(source.Url)
+    && (source.Credit is null || ValidCredit(source.Credit));
+
+static bool ValidCredit(VideoSourceCreditInput credit) => (credit.Attribution?.Trim().Length is >= 2 and <= 200)
+    && (credit.License?.Trim().Length is >= 2 and <= 80) && (credit.Language is null or { Length: <= 40 })
+    && TryHttpsUrl(credit.LicenseUrl, out _) && TryHttpsUrl(credit.WorkUrl, out _);
+
+static bool TryHttpsUrl(string? value, out Uri? uri) => Uri.TryCreate(value, UriKind.Absolute, out uri)
+    && uri.Scheme == Uri.UriSchemeHttps && uri.Host.Length > 0 && uri.UserInfo.Length == 0;
+
 static bool ValidAnime(AnimeInput a) =>
     a.Slug.Length is >= 3 and <= 100 && System.Text.RegularExpressions.Regex.IsMatch(a.Slug, @"^[a-z0-9]+(?:-[a-z0-9]+)*$") &&
     a.Title.Length is >= 2 and <= 180 && a.Description.Length is >= 10 and <= 4000 &&
@@ -179,6 +187,18 @@ using (var scope = app.Services.CreateScope()) {
         """);
     await db.Database.ExecuteSqlRawAsync(
         """CREATE INDEX IF NOT EXISTS "IX_VideoSources_EpisodeId" ON "VideoSources" ("EpisodeId");""");
+    await db.Database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS "VideoSourceCredits" (
+            "VideoSourceId" INTEGER NOT NULL CONSTRAINT "PK_VideoSourceCredits" PRIMARY KEY,
+            "Language" TEXT NULL,
+            "Attribution" TEXT NOT NULL,
+            "License" TEXT NOT NULL,
+            "LicenseUrl" TEXT NOT NULL,
+            "WorkUrl" TEXT NOT NULL,
+            CONSTRAINT "FK_VideoSourceCredits_VideoSources_VideoSourceId" FOREIGN KEY ("VideoSourceId")
+                REFERENCES "VideoSources" ("Id") ON DELETE CASCADE
+        );
+        """);
     if (!await db.Animes.AnyAsync()) {
         db.Animes.AddRange(
             new Anime {Slug="astral-odyssey",Title="Astral Odyssey",Description="Un grupo de viajeros descubre un universo oculto entre constelaciones.",Genre="Fantasía",Year=2026, Episodes=[new Episode {Number=1,Title="Primer encuentro",IsPublished=true}]},
@@ -190,6 +210,7 @@ using (var scope = app.Services.CreateScope()) {
         new AdPlacement {Code="home-banner",Label="Banner principal",Network="",Enabled=false},
         new AdPlacement {Code="episode-banner",Label="Banner de episodios",Network="",Enabled=false});
     await db.SaveChangesAsync();
+    if (enableVideoDemo) await MorevnaDemo.SeedAsync(db);
 }
 app.Run();
 

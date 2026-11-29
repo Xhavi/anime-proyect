@@ -24,4 +24,13 @@ export interface VideoSource {
   kind: 'embed' | 'direct';
   url: string;
   quality: string;
+  credit: VideoSourceCredit | null;
+}
+
+export interface VideoSourceCredit {
+  language: string | null;
+  attribution: string;
+  license: string;
+  licenseUrl: string;
+  workUrl: string;
 }

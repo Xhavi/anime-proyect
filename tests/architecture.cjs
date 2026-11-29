@@ -30,6 +30,17 @@ async function main() {
   const sources = await get(`${animePath}/episodes/${episodes[0].number}/sources`);
   assert.ok(Array.isArray(sources));
 
+  const morevnaEpisodes = await get('/api/anime/morevna/episodes');
+  assert.deepEqual(morevnaEpisodes.map((episode) => episode.number), [3, 4]);
+  for (const episode of morevnaEpisodes) {
+    const licensedSources = await get(`/api/anime/morevna/episodes/${episode.number}/sources`);
+    assert.deepEqual(new Set(licensedSources.map((source) => source.kind)), new Set(['direct', 'embed']));
+    for (const source of licensedSources) {
+      assert.equal(source.credit.license, 'CC BY-SA 4.0');
+      assert.equal(source.credit.workUrl, `https://morevnaproject.org/anime/episode-${episode.number}/`);
+    }
+  }
+
   const episodePath = `/ver/${encodeURIComponent(anime.slug)}/${episodes[0].number}`;
   const page = await fetch(`${webOrigin}${episodePath}`, { signal: AbortSignal.timeout(5000) });
   assert.equal(page.status, 200, `GET ${episodePath}`);

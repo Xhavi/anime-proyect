@@ -19,6 +19,6 @@ cd frontend && npm ci && npm start
 
 Abre http://localhost:4200. La API escucha en http://localhost:5050.
 
-Con los dos servidores en ejecución, ejecuta `npm test` desde `frontend/` para comprobar el catálogo, los episodios, la integración con el origen de Angular y la apertura de rutas directas.
+Con los dos servidores en ejecución y la configuración de desarrollo predeterminada, ejecuta `npm test` desde `frontend/` para comprobar el catálogo, las fuentes autorizadas, la integración con el origen de Angular y la apertura de rutas directas.
 
-Por defecto hay solo datos ficticios; no se sirven videos comerciales ni anuncios reales. No se garantiza ingreso publicitario. Para publicar contenido se necesitan derechos de distribución y cumplimiento de las políticas de publicidad.
+El catálogo de desarrollo incluye títulos ficticios y los episodios 3 y 4 de Morevna bajo CC BY-SA 4.0. Abre http://localhost:4200/anime/morevna para probar el reproductor. La publicidad está desactivada. Las fuentes y sus créditos se documentan en [VIDEO-SOURCES.md](docs/VIDEO-SOURCES.md).

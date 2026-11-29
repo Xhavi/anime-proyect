@@ -14,9 +14,11 @@ Plataforma original de descubrimiento de anime, con interfaz Angular y API ASP.N
 ```bash
 cd backend/Nebula.Api && dotnet run
 # Otra terminal:
-cd frontend && npm install && npm start
+cd frontend && npm ci && npm start
 ```
 
-Abre http://localhost:4200.
+Abre http://localhost:4200. La API escucha en http://localhost:5050.
+
+Con los dos servidores en ejecución, ejecuta `npm test` desde `frontend/` para comprobar el catálogo, los episodios, la integración con el origen de Angular y la apertura de rutas directas.
 
 Por defecto hay solo datos ficticios; no se sirven videos comerciales ni anuncios reales. No se garantiza ingreso publicitario. Para publicar contenido se necesitan derechos de distribución y cumplimiento de las políticas de publicidad.

@@ -24,7 +24,6 @@ bool ValidAdmin(HttpContext ctx) {
     byte[] expectedBytes = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
     return CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes);
 }
-IResult Authorize(HttpContext ctx) => ValidAdmin(ctx) ? Results.Ok() : Results.Unauthorized();
 bool ValidVideo(string? value) {
     if (string.IsNullOrWhiteSpace(value)) return true;
     var hosts = (Environment.GetEnvironmentVariable("NEBULA_VIDEO_HOSTS") ?? "")
@@ -33,9 +32,6 @@ bool ValidVideo(string? value) {
         && uri.Scheme == Uri.UriSchemeHttps
         && hosts.Any(h => uri.Host.Equals(h, StringComparison.OrdinalIgnoreCase));
 }
-bool ValidCover(string? value) => string.IsNullOrWhiteSpace(value) ||
-    (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps);
-
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.MapGet("/api/anime", async (CatalogDb db, string? q, string? genre, int? page, int? pageSize) => {
